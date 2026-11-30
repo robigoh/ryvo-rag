@@ -3,6 +3,31 @@ from rag import answer
 
 app = Flask(__name__)
 
+import time
+from collections import defaultdict, deque
+
+HITS = defaultdict(deque)      # per-IP request times
+DAY = {"start": time.time(), "n": 0}
+PER_IP, WINDOW, DAILY_CAP, MAX_Q = 10, 600, 300, 300
+
+
+def too_many(ip):
+    now = time.time()
+    if now - DAY["start"] > 86400:
+        DAY["start"], DAY["n"] = now, 0
+    if DAY["n"] >= DAILY_CAP:
+        return "Daily demo limit reached. Please try again tomorrow."
+    q = HITS[ip]
+    while q and now - q[0] > WINDOW:
+        q.popleft()
+    if len(q) >= PER_IP:
+        return "Rate limit: 10 questions per 10 minutes."
+    q.append(now)
+    DAY["n"] += 1
+    return None
+
+
+
 PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,6 +79,12 @@ def ask():
     q = (request.get_json(silent=True) or {}).get("question", "").strip()
     if not q:
         return jsonify(error="Missing 'question'"), 400
+    if len(q) > MAX_Q:
+        return jsonify(error=f"Question too long (max {MAX_Q} characters)."), 400
+    ip = request.headers.get("CF-Connecting-IP", request.remote_addr)
+    msg = too_many(ip)
+    if msg:
+        return jsonify(error=msg), 429
     try:
         text, sources = answer(q)
     except Exception as e:

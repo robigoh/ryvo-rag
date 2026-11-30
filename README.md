@@ -4,13 +4,15 @@ A retrieval-augmented question-answering app. It indexes PDF/text documents,
 retrieves the most relevant passages, and has an LLM answer using only those
 passages, with source citations. If the answer isn't in the documents, it says so.
 
+**Live demo:** https://rag.robi.ink (rate-limited: 10 questions per 10 minutes per visitor, 300 per day overall)
+
 I tested it on the Proxmox VE Administration Guide (730 pages, 1,427 chunks).
 
 ## Stack
 - **LLM:** `openai/gpt-oss-120b` via Groq's OpenAI-compatible API (free tier)
 - **Embeddings:** `all-MiniLM-L6-v2` (sentence-transformers, runs on CPU, local)
 - **Vector store:** PostgreSQL + pgvector (Docker)
-- **Backend/UI:** Python, Flask (`POST /ask`, `GET /health`)
+- **Backend/UI:** Python, Flask behind gunicorn (`POST /ask`, `GET /health`), served through a Cloudflare Tunnel from a home server
 
 ## How it works
 1. `ingest.py` extracts text, splits it into 200-word chunks (40 overlap),
